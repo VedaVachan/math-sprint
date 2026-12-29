@@ -55,6 +55,7 @@ Everyone gets the same sums in the same order. The phone sends each answer to th
 - The phone gets the answers together with the sums, so it can react right away. Someone could write a script that solves everything.
 - If your connection drops, you can't type until it's back. You then continue from your last saved score, but the clock keeps running.
 - If the server restarts, running games are lost.
+- The free server sleeps when nobody is using it, so the first load can take up to a minute.
 
 ## Run it yourself
 
