@@ -1,31 +1,12 @@
-"""Starts the real server on a free port and plays against it like a browser would."""
+"""Plays against the real server like a browser would."""
 import asyncio
-import threading
-import time
 import urllib.error
 import urllib.request
 
 import pytest
-import uvicorn
 from socketio import AsyncSimpleClient
 
 import game
-import server
-
-
-@pytest.fixture(scope='module')
-def url():
-    config = uvicorn.Config(server.app, port=0, log_level='warning')
-    uvicorn_server = uvicorn.Server(config)
-    thread = threading.Thread(target=uvicorn_server.run, daemon=True)
-    thread.start()
-    while not uvicorn_server.started:
-        assert thread.is_alive(), 'the server did not start'
-        time.sleep(0.01)
-    port = uvicorn_server.servers[0].sockets[0].getsockname()[1]
-    yield f'http://127.0.0.1:{port}'
-    uvicorn_server.should_exit = True
-    thread.join(timeout=5)
 
 
 @pytest.fixture
@@ -64,6 +45,12 @@ async def join(url, code, name):
     player = await connect(url)
     await player.emit('join', (code, name))
     return player, await wait_for(player, 'joined')
+
+
+async def host_and_play(url, name):
+    host = await connect(url)
+    await host.emit('host-and-play', name)
+    return host, await wait_for(host, 'joined')
 
 
 async def close(*clients):
@@ -189,3 +176,116 @@ def test_pages_and_qr_code_load(url):
         assert urllib.request.urlopen(url + path).status == 200
     with pytest.raises(urllib.error.HTTPError, match='404'):
         urllib.request.urlopen(url + '/qr/NOPE')
+
+
+def test_a_host_who_plays_along_counts_as_a_player(url):
+    async def play():
+        host, me = await host_and_play(url, 'Hana')
+        state = await wait_for(host, 'host-state')
+        assert [player['name'] for player in state['players']] == ['Hana']
+        await host.emit('start-game')
+        assert await wait_for(host, 'problem') == 'You need at least 2 players.'
+
+        ben, _ = await join(url, me['code'], 'Ben')
+        assert not (await wait_for(ben, 'state'))['isHost']
+        await wait_for(host, 'host-state', lambda state: len(state['players']) == 2)
+        await host.emit('start-game')
+        await wait_for(ben, 'math-countdown')
+        await wait_for(host, 'math-countdown')
+        await close(host, ben)
+    asyncio.run(play())
+
+
+def test_a_host_who_plays_along_needs_a_name(url):
+    async def play():
+        host = await connect(url)
+        await host.emit('host-and-play', '  ')
+        assert await wait_for(host, 'problem') == 'Please enter a name.'
+        await close(host)
+    asyncio.run(play())
+
+
+def test_only_the_host_can_choose_the_mode_start_and_go_on(url, short_rounds):
+    async def play():
+        host, me = await host_and_play(url, 'Hana')
+        ben, _ = await join(url, me['code'], 'Ben')
+        room = game.get_room(me['code'])
+
+        async def ben_tries(event, *data):
+            await ben.emit(event, *data)
+            # an unknown room always gets an answer, so after it the server has seen both
+            await ben.emit('rejoin-host', (me['code'], 'wrong id'))
+            await wait_for(ben, 'room-closed')
+
+        await ben_tries('set-mode', 'tournament')
+        assert room.mode == 'team'
+        await ben_tries('start-game')
+        assert room.phase == 'lobby'
+
+        await host.emit('start-game')
+        await wait_for_phase(ben, 'results')
+        await ben_tries('next-round')
+        assert (room.phase, room.round) == ('results', 1)
+
+        await host.emit('next-round')
+        await wait_for(ben, 'math-countdown')
+        assert room.round == 2
+        await close(host, ben)
+    asyncio.run(play())
+
+
+def test_a_host_who_is_out_can_still_start_the_next_round(url, short_rounds):
+    async def play():
+        host, me = await host_and_play(url, 'Hana')
+        others = [(await join(url, me['code'], name))[0] for name in ('Ann', 'Ben', 'Cas')]
+        await host.emit('set-mode', 'tournament')
+        await host.emit('start-game')
+        for player in others[:2]:
+            play_round = await wait_for(player, 'math-play')
+            answer = play_round['sums'][0]['answer']
+            await player.emit('math-answer', {'round': 1, 'index': 0, 'value': answer})
+        state = await wait_for_phase(host, 'results')
+        assert not state['alive']
+        assert state['aliveCount'] == 2
+
+        await host.emit('next-round')
+        await wait_for(others[0], 'math-countdown')
+        await close(host, *others)
+    asyncio.run(play())
+
+
+def test_a_host_who_plays_along_is_still_the_host_after_a_refresh(url, short_rounds):
+    async def play():
+        host, me = await host_and_play(url, 'Hana')
+        ben, _ = await join(url, me['code'], 'Ben')
+        await host.emit('start-game')
+        await wait_for(host, 'math-countdown')
+        await close(host)
+
+        host = await connect(url)
+        await host.emit('rejoin', (me['code'], me['playerId']))
+        assert (await wait_for(host, 'state'))['isHost']
+        assert (await wait_for(host, 'host-state'))['code'] == me['code']
+        await wait_for_phase(host, 'results')
+        await host.emit('next-round')
+        await wait_for(host, 'math-countdown')
+        await close(host, ben)
+    asyncio.run(play())
+
+
+def test_when_a_host_who_plays_along_leaves_the_room_closes(url):
+    async def play():
+        host, me = await host_and_play(url, 'Hana')
+        ben, _ = await join(url, me['code'], 'Ben')
+        await host.emit('leave')
+        await wait_for(ben, 'room-closed')
+        await wait_for(host, 'room-closed')
+        assert game.get_room(me['code']) is None
+        await close(host, ben)
+    asyncio.run(play())
+
+
+def test_the_browser_has_to_check_for_new_files(url):
+    for path in ('/', '/host.html', '/shared.js'):
+        response = urllib.request.urlopen(url + path)
+        assert response.headers['Cache-Control'] == 'no-cache'
