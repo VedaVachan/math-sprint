@@ -78,7 +78,17 @@ You can also add fake players to a room. The bots and tests need a few extra pac
 python scripts/bots.py ABCD 30
 ```
 
-To use bots on a live site, add its URL at the end. To test the rules, run `pytest`.
+To use bots on a live site, add its URL at the end.
+
+## Running the tests
+
+The tests also need the packages from `requirements-dev.txt`. Then run:
+
+```
+pytest
+```
+
+They check the rules in `game.py`: the sums, answer checking, ranking, ties and who goes out in a tournament. They don't start the server, so they finish in about a second.
 
 ## Deploying it
 
