@@ -1,0 +1,3 @@
+# html and css are markup, so leave them out of the language stats on github
+*.html linguist-detectable=false
+*.css linguist-detectable=false
