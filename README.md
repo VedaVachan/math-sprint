@@ -88,7 +88,7 @@ The tests also need the packages from `requirements-dev.txt`. Then run:
 pytest
 ```
 
-They check the rules in `game.py`: the sums, answer checking, ranking, ties and who goes out in a tournament. They don't start the server, so they finish in about a second.
+`tests/test_game.py` checks the rules: the sums, answer checking, ranking, ties and who goes out in a tournament. `tests/test_server.py` starts the real server and plays short rounds against it, including a player who drops out and comes back.
 
 ## Deploying it
 
