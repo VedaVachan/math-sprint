@@ -61,7 +61,7 @@ Everyone gets the same sums in the same order. The phone sends each answer to th
 - If your connection drops, you can't type until it's back. You then continue from your last saved score, but the clock keeps running.
 - If the server restarts, running games are lost.
 - The free server sleeps when nobody is using it, so the first load can take up to a minute.
-- The host page was empty on the live site, because the start command ran `server:fastapi_app`, which has the pages but not Socket.IO. It has to be `server:app`.
+- The host page was empty on the live site, because the start command ran `server:fastapi_app`, which had the pages but not Socket.IO. Now both names start the full game.
 
 ## Run it yourself
 
