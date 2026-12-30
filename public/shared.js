@@ -52,12 +52,12 @@ function addRow(list, { place, name, value, note, highlight, faded }) {
 function showResults(list, state, myName) {
   list.replaceChildren();
   for (const roundResult of state.results) {
-    let note = `total ${roundResult.total}`;
+    let note = `total ${roundResult.total} pts`;
     if (state.mode === 'tournament') note = roundResult.eliminated ? 'OUT' : 'through';
     addRow(list, {
       place: roundResult.place || '–',
       name: roundResult.name,
-      value: `${roundResult.score} solved`,
+      value: scoreText(roundResult.score, roundResult.solved),
       note,
       highlight: roundResult.name === myName,
       faded: roundResult.eliminated,
@@ -68,7 +68,7 @@ function showResults(list, state, myName) {
 function showStandings(list, state, myName) {
   list.replaceChildren();
   for (const row of state.standings) {
-    let value = `${row.total} solved`;
+    let value = scoreText(row.total, row.totalSolved);
     if (state.mode === 'tournament') {
       value = row.eliminatedInRound ? `out in round ${row.eliminatedInRound}` : 'Champion';
     }
@@ -80,6 +80,10 @@ function showStandings(list, state, myName) {
       highlight: row.name === myName,
     });
   }
+}
+
+function scoreText(points, solved) {
+  return `${points} pts · ${solved} solved`;
 }
 
 function roundTitle(state) {

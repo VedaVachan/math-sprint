@@ -109,7 +109,7 @@ function renderLeaderboard(leaderboard) {
       const name = document.createElement('span');
       name.textContent = player.name;
       const score = document.createElement('strong');
-      score.textContent = player.score;
+      score.textContent = scoreText(player.score, player.solved);
       row.append(name, score);
       row.style.setProperty('--bar', `${(player.score / topScore) * 100}%`);
       return row;
@@ -143,7 +143,7 @@ function getResultsTitle(state) {
 
   const best = state.results[0];
   if (state.mode === 'team') {
-    return best.score > 0 ? `${best.name} solved the most` : 'Nobody solved a sum';
+    return best.score > 0 ? `${best.name} scored the most` : 'Nobody solved a sum';
   }
   const outCount = state.results.filter((roundResult) => roundResult.eliminated).length;
   if (outCount === 0) return 'Nobody is out. Play it again!';

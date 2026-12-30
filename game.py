@@ -13,6 +13,10 @@ COUNTDOWN_MS = 3000
 ROUND_MS = 30000
 # answers typed just before the end still need time to reach the server
 ANSWER_GRACE_MS = 500
+POINTS_PER_SUM = 10
+MAX_SPEED_BONUS = 10
+# slower than this earns no speed bonus
+SPEED_BONUS_MS = 6000
 SUMS_PER_BATCH = 100
 LEADERBOARD_SIZE = 10
 ROOM_MAX_IDLE_MS = 30 * 60 * 1000
@@ -36,8 +40,10 @@ class Player:
     connected: bool = True
     alive: bool = True
     eliminated_in_round: int | None = None
-    total: int = 0
+    total: int = 0  # points
+    total_solved: int = 0
     total_time: float = 0  # ms, breaks ties between equal totals
+    points: int = 0
     solved: int = 0
     solved_at: float = 0  # ms into the round when the last sum was solved
 
@@ -196,6 +202,7 @@ def start_round(room, seed, now=None):
     room.seed = seed
     room.sums = generate_sums(seed, SUMS_PER_BATCH)
     for player in room.players:
+        player.points = 0
         player.solved = 0
         player.solved_at = 0
 
@@ -204,6 +211,11 @@ def start_playing(room, now=None):
     room.phase = 'playing'
     room.started_at = now_ms() if now is None else now
     room.ends_at = room.started_at + ROUND_MS
+
+
+# the sum appeared when the previous answer was accepted, or when the round started
+def get_points(ms):
+    return POINTS_PER_SUM + round(MAX_SPEED_BONUS * max(0, 1 - ms / SPEED_BONUS_MS))
 
 
 # answer comes straight from the phone: {'round', 'index', 'value'}
@@ -220,8 +232,10 @@ def check_answer(room, player, answer, now=None):
     if answer['value'] != room.sums[player.solved]['answer']:
         return False
 
+    solved_at = now - room.started_at
+    player.points += get_points(solved_at - player.solved_at)
     player.solved += 1
-    player.solved_at = now - room.started_at
+    player.solved_at = solved_at
     return True
 
 
@@ -240,7 +254,8 @@ def end_round(room):
 
     if room.mode == 'team':
         for player in alive_players:
-            player.total += player.solved
+            player.total += player.points
+            player.total_solved += player.solved
             player.total_time += player.solved_at
     else:
         for player in choose_eliminated(alive_players):
@@ -258,7 +273,7 @@ def end_round(room):
 
 # these return tuples, so python compares the score first and the time only on a tie
 def round_key(player):
-    return (-player.solved, player.solved_at)
+    return (-player.points, player.solved_at)
 
 
 def team_key(player):
@@ -266,7 +281,7 @@ def team_key(player):
 
 
 def choose_eliminated(alive_players):
-    scorers = sorted((p for p in alive_players if p.solved > 0), key=round_key)
+    scorers = sorted((p for p in alive_players if p.points > 0), key=round_key)
 
     # everyone got 0, so nobody goes out and the round gets replayed
     if not scorers:
@@ -277,7 +292,7 @@ def choose_eliminated(alive_players):
     # only players ranked below the last survivor go out, so an exact tie stays in
     return [
         p for p in alive_players
-        if p.solved == 0 or round_key(p) > round_key(last_survivor)
+        if p.points == 0 or round_key(p) > round_key(last_survivor)
     ]
 
 
@@ -286,7 +301,8 @@ def rank_round(alive_players):
         {
             'place': 1 + sum(round_key(p) < round_key(player) for p in alive_players),
             'name': player.name,
-            'score': player.solved,
+            'score': player.points,
+            'solved': player.solved,
             'total': player.total,
             'eliminated': not player.alive,
         }
@@ -301,6 +317,7 @@ def get_standings(room):
             'place': 1 + sum(key(other) < key(player) for other in room.players),
             'name': player.name,
             'total': player.total,
+            'totalSolved': player.total_solved,
             'eliminatedInRound': player.eliminated_in_round,
         }
         for player in sorted(room.players, key=key)
@@ -321,12 +338,16 @@ def reset_room(room):
         player.alive = True
         player.eliminated_in_round = None
         player.total = 0
+        player.total_solved = 0
         player.total_time = 0
 
 
 def get_leaderboard(room):
     leaders = sorted(get_alive_players(room), key=round_key)[:LEADERBOARD_SIZE]
-    return [{'name': player.name, 'score': player.solved} for player in leaders]
+    return [
+        {'name': player.name, 'score': player.points, 'solved': player.solved}
+        for player in leaders
+    ]
 
 
 def get_ms_left(room, now=None):

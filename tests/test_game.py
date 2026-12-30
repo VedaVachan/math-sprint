@@ -129,7 +129,36 @@ def test_a_very_fast_player_gets_more_sums_before_running_out():
     assert room.sums[:100] == first_sums
 
 
-def test_ranked_by_score_then_by_who_got_there_first():
+def test_faster_answers_earn_more_points():
+    assert [game.get_points(ms) for ms in (0, 1000, 3000, 5000, 6000, 20000)] == [20, 18, 15, 12, 10, 10]
+
+
+def test_the_time_for_each_sum_starts_at_the_previous_answer():
+    room = make_room('team', 2)
+    player = room.players[0]
+    start_live_round(room)
+    solve_next(room, player, START + 3000)
+    assert player.points == 15
+    wrong = {'round': 1, 'index': 1, 'value': room.sums[1]['answer'] + 1}
+    assert not game.check_answer(room, player, wrong, START + 3500)
+    solve_next(room, player, START + 4000)
+    assert player.points == 15 + 18
+
+
+def test_fewer_but_faster_sums_can_win():
+    room = make_room('tournament', 2)
+    start_live_round(room)
+    slow, fast = room.players
+    for number in range(1, 4):
+        solve_next(room, slow, START + number * 7000)
+    for number in range(1, 3):
+        solve_next(room, fast, START + number * 500)
+    game.end_round(room)
+    assert (slow.points, fast.points) == (30, 38)
+    assert alive_names(room) == ['P2']
+
+
+def test_ranked_by_points_then_by_who_got_there_first():
     room = make_room('team', 4)
     play_round(room, [(5, 20000), (7, 29000), (5, 15000), (5, 20000)])
     assert [(row['place'], row['name']) for row in room.round_results] == [
@@ -140,14 +169,14 @@ def test_ranked_by_score_then_by_who_got_there_first():
 def test_team_mode_totals_add_up_over_3_rounds():
     room = make_room('team', 3)
     play_round(room, [(5, 9000), (4, 8000), (0, 0)])
-    assert [player.total for player in room.players] == [5, 4, 0]
+    assert [player.total for player in room.players] == [90, 70, 0]
     play_round(room, [(2, 9000), (4, 8000), (1, 500)])
     assert room.phase == 'results'
     play_round(room, [(3, 9000), (2, 8000), (1, 500)])
     assert room.phase == 'finished'
     standings = game.get_host_view(room)['standings']
     assert [(row['place'], row['name'], row['total']) for row in standings] == [
-        (1, 'P2', 10), (2, 'P1', 10), (3, 'P3', 2),
+        (1, 'P2', 170), (2, 'P1', 170), (3, 'P3', 38),
     ]
 
 
@@ -157,7 +186,7 @@ def test_play_again_starts_from_zero():
         play_round(room, [(2, 100), (1, 100)])
     game.reset_room(room)
     play_round(room, [(1, 700), (1, 800)])
-    assert [(p.total, p.total_time) for p in room.players] == [(1, 700), (1, 800)]
+    assert [(p.total, p.total_time) for p in room.players] == [(19, 700), (19, 800)]
 
 
 def test_tournament_the_bottom_half_goes_out_rounded_down():
@@ -205,7 +234,7 @@ def test_the_live_leaderboard_shows_the_top_10():
     solve_next(room, room.players[11])
     leaderboard = game.get_leaderboard(room)
     assert len(leaderboard) == 10
-    assert leaderboard[0] == {'name': 'P12', 'score': 1}
+    assert leaderboard[0] == {'name': 'P12', 'score': 18, 'solved': 1}
 
 
 def test_room_codes_are_4_letters_without_o_or_i():

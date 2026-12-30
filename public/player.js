@@ -5,7 +5,7 @@ const MAX_DIGITS = 4;
 
 let state = null;
 
-let currentRound = null; // { round, sums, solved } while a round is running
+let currentRound = null; // { round, sums, solved, points } while a round is running
 let typed = '';
 
 // sessionStorage is per tab, so a refresh rejoins straight away. localStorage is shared,
@@ -113,19 +113,26 @@ socket.on('math-countdown', ({ round, msLeft }) => {
 });
 
 // also sent when we rejoin mid-round, with the score the server has for us
-socket.on('math-play', ({ round, sums, solved, msLeft }) => {
+socket.on('math-play', ({ round, sums, solved, points, msLeft }) => {
   if (!state || !state.alive) return;
-  currentRound = { round, sums, solved };
+  currentRound = { round, sums, solved, points };
   typed = '';
   showScreen('math');
   showSum();
   startClock(msLeft, (msLeft) => {
     byId('math-timer').style.width = `${(msLeft / ROUND_MS) * 100}%`;
     if (msLeft === 0) {
-      showBigWord("Time's up!", `You solved ${currentRound.solved}`);
+      showBigWord("Time's up!", scoreText(currentRound.points, currentRound.solved));
       stopRound();
     }
   });
+});
+
+// the server measures the speed, so the points come from there
+socket.on('math-score', ({ round, points }) => {
+  if (!currentRound || currentRound.round !== round) return;
+  currentRound.points = points;
+  showSum();
 });
 
 socket.on('math-more', ({ round, sums }) => {
@@ -138,7 +145,7 @@ function stopRound() {
 }
 
 function showSum() {
-  byId('math-score').textContent = `Score ${currentRound.solved}`;
+  byId('math-score').textContent = scoreText(currentRound.points, currentRound.solved);
   byId('math-sum').textContent = currentRound.sums[currentRound.solved].text;
   byId('math-typed').textContent = typed;
 }
@@ -214,9 +221,9 @@ function getRoundText() {
   const mine = state.results.find((roundResult) => roundResult.name === state.name);
   if (!mine) return ['Spectating', `${state.aliveCount} players still in`];
 
-  const text = `You solved ${mine.score}, #${mine.place} of ${state.results.length}`;
+  const text = `${mine.score} pts, #${mine.place} of ${state.results.length}`;
 
-  if (state.mode === 'team') return [text, `Your total is ${mine.total}`];
+  if (state.mode === 'team') return [text, `Your total is ${mine.total} pts`];
   if (mine.eliminated) return [text, 'Eliminated, now spectating'];
 
   const nobodyOut = state.results.every((roundResult) => !roundResult.eliminated);

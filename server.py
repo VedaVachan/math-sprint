@@ -117,6 +117,7 @@ def start_playing(room):
         'round': room.round,
         'sums': room.sums,
         'solved': 0,
+        'points': 0,
         'msLeft': game.ROUND_MS,
     })
     send_host_state(room)
@@ -160,6 +161,7 @@ def send_round(room, player):
             'round': room.round,
             'sums': room.sums,
             'solved': player.solved,
+            'points': player.points,
             'msLeft': ms_left,
         })
 
@@ -333,6 +335,7 @@ def on_math_answer(sid, answer=None):
     room, player = find_player(sid)
     if not player or not game.check_answer(room, player, answer):
         return
+    send(sid, 'math-score', {'round': room.round, 'points': player.points})
     if game.needs_more_sums(room, player):
         send(sid, 'math-more', {'round': room.round, 'sums': room.sums})
     send_progress_soon(room)

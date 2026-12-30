@@ -108,10 +108,14 @@ def test_a_full_round_only_counts_correct_answers(url, short_rounds):
         await ben.emit('math-answer', {'round': 1, 'index': 0, 'value': wrong})
         await ben.emit('math-answer', 'junk')
 
+        # all three were fast, so each one gets nearly the full bonus
+        score = await wait_for(ann, 'math-score', lambda score: score['points'] > 45)
         leaderboard = await wait_for(host, 'math-progress')
-        assert leaderboard[0] == {'name': 'Ann', 'score': 3}
+        assert leaderboard[0] == {'name': 'Ann', 'score': score['points'], 'solved': 3}
         state = await wait_for_phase(host, 'results')
-        assert [(row['name'], row['score']) for row in state['results']] == [('Ann', 3), ('Ben', 0)]
+        assert [(row['name'], row['score'], row['solved']) for row in state['results']] == [
+            ('Ann', score['points'], 3), ('Ben', 0, 0),
+        ]
         await close(host, ann, ben)
     asyncio.run(play())
 
@@ -132,6 +136,7 @@ def test_a_player_who_drops_out_mid_round_continues_with_the_same_score(url, sho
         await ann.emit('rejoin', (me['code'], me['playerId']))
         again = await wait_for(ann, 'math-play')
         assert again['solved'] == 1
+        assert again['points'] > 10
         assert again['sums'] == first['sums']
         assert again['msLeft'] < first['msLeft']
         await close(host, ann, ben)

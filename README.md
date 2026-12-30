@@ -8,6 +8,8 @@ Live link: https://math-sprint-tab1.onrender.com
 
 Everyone gets the same sums and has 30 seconds to solve as many as possible. Your phone shows one sum at a time with a keypad. When you type the right answer it jumps to the next one, so there is no submit button. A wrong answer costs nothing but time.
 
+Each correct sum gives 10 points, plus a speed bonus of up to 10. The bonus shrinks to 0 after 6 seconds. I made speed count because players often solved the same number of sums and tied. Now quick thinking is rewarded and ties are rare.
+
 This is my second game, next to Reflex Royale. I made it to show that the same rooms and tournament system can work for a different kind of game. It's a separate app with its own code.
 
 ## How to play
@@ -33,11 +35,11 @@ The sums start easy and get harder. The big screen shows a live top 10 during th
 
 ## The two modes
 
-**Team mode** is for 2 to 15 players. You play 3 rounds, and the most sums solved in total wins.
+**Team mode** is for 2 to 15 players. You play 3 rounds, and the most points in total wins.
 
 **Tournament mode** is for bigger groups. Each round, the bottom half goes out, until one champion is left. A score of 0 always goes out, unless everyone has 0, and then the round is played again. If you're out, you can still follow the results on your phone.
 
-If two players have the same score, the one who got there first is ahead. For the team total, I add up those times from all rounds. If the time is exactly the same too, they share the place, and in a tournament they both stay in.
+If two players have the same points, the one who got there first is ahead. For the team total, I add up those times from all rounds. If the time is exactly the same too, they share the place, and in a tournament they both stay in.
 
 ## How I built it
 
@@ -52,7 +54,7 @@ The server has to run as a single process (one uvicorn worker). The rooms are in
 
 ## Is it fair?
 
-Everyone gets the same sums in the same order. The phone sends each answer to the server, which checks it and keeps the score, so you can't just send a fake score.
+Everyone gets the same sums in the same order. The phone sends each answer to the server, which checks it, measures how long it took and keeps the score, so you can't just send a fake score.
 
 ## Known issues
 
