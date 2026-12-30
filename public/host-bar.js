@@ -27,6 +27,8 @@ function renderHostBar(room) {
   const inLobby = room.phase === 'lobby';
   byId('host-bar').hidden = false;
   byId('bar-code').textContent = room.code;
+  byId('big-code').textContent = room.code;
+  byId('lobby-code').hidden = !inLobby;
   const count = room.players.length;
   byId('bar-count').textContent = `${count} ${count === 1 ? 'player' : 'players'}`;
   byId('bar-modes').hidden = !inLobby;

@@ -33,6 +33,7 @@ def test_the_big_screen_shows_a_room_code(page, url):
     page.uncheck('#playing')
     page.click('#host-form .primary')
     expect(page.locator('#code')).to_have_text(ROOM_CODE)
+    expect(page.locator('#code')).to_be_in_viewport(ratio=1)
     expect(page.locator('#qr')).to_be_visible()
 
 
@@ -42,6 +43,8 @@ def test_a_host_who_plays_along_gets_the_host_bar(page, url):
     page.fill('#host-name', 'Hana')
     page.click('#host-form .primary')
     expect(page.locator('#bar-code')).to_have_text(ROOM_CODE)
+    expect(page.locator('#big-code')).to_have_text(ROOM_CODE)
+    expect(page.locator('#big-code')).to_be_in_viewport(ratio=1)
     expect(page.locator('#message-title')).to_have_text("You're in!")
 
     page.reload()
